@@ -1,8 +1,12 @@
 from pathlib import Path
 from typing import TypedDict
+from werkzeug.utils import secure_filename
+from werkzeug.datastructures import FileStorage
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DOCUMENT_ROOT = PROJECT_ROOT / "docs" / "KORPUS_TEKNOLOGI_INFORMASI"
+
+MAX_UPLOAD_SIZE = 50 * 1024 * 1024
 
 SUPPORTED_EXTENSIONS = {
     ".pdf",
@@ -151,4 +155,63 @@ def get_document_by_id(document_id: str) -> DocumentInfo | None:
         "category": category_id,
         "extension": document_path.suffix.lower(),
         "size": document_path.stat().st_size,
+    }
+
+
+def save_uploaded_document(
+    uploaded_file: FileStorage,
+    category_id: str,
+) -> DocumentInfo:
+
+    if category_id not in CATEGORIES:
+        raise ValueError("Unknown document category")
+
+    if not uploaded_file.filename:
+        raise ValueError("No filename provided")
+
+    filename = secure_filename(uploaded_file.filename)
+
+    if not filename:
+        raise ValueError("Invalid filename")
+
+    extension = Path(filename).suffix.lower()
+
+    if extension not in SUPPORTED_EXTENSIONS:
+        raise ValueError("Unsupported document extension")
+
+    category_path = get_category_path(category_id)
+    category_path.mkdir(parents=True, exist_ok=True)
+
+    document_path = (category_path / filename).resolve()
+
+    if not document_path.is_relative_to(category_path.resolve()):
+        raise ValueError("Invalid document path")
+
+    uploaded_file.stream.seek(0, 2)
+    file_size = uploaded_file.stream.tell()
+    uploaded_file.stream.seek(0)
+
+    if file_size == 0:
+        raise ValueError("Uploaded file is empty")
+
+    if file_size > MAX_UPLOAD_SIZE:
+        raise ValueError("File exceeds the 50 MB limit")
+
+    if document_path.exists():
+        raise FileExistsError("A document with this filename already exists")
+
+    try:
+        with document_path.open("xb") as destination:
+            uploaded_file.save(destination)
+    except OSError:
+        raise
+
+    relative_path = document_path.relative_to(category_path)
+
+    return {
+        "id": f"{category_id}:{relative_path.as_posix()}",
+        "filename": document_path.name,
+        "category": category_id,
+        "extension": extension,
+        "size": file_size,
     }
