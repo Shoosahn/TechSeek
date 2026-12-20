@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useContext,
@@ -14,6 +15,10 @@ interface ThemeContextType {
   setTheme: (theme: Theme) => void;
 }
 
+interface ThemeProviderProps {
+  children: ReactNode;
+}
+
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 function getInitialTheme(): Theme {
@@ -26,15 +31,11 @@ function getInitialTheme(): Theme {
   return "dark";
 }
 
-interface ThemeProviderProps {
-  children: ReactNode;
-}
-
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("techseek-theme", theme);
   }, [theme]);
 

@@ -30,3 +30,29 @@ def category_documents(category_id: str):
         "total": len(documents),
         "data": documents,
     })
+
+
+@document_bp.route("/statistics", methods=["GET"])
+def get_statistics():
+    try:
+        categories = get_categories()
+
+        total_documents = sum(
+            len(get_documents(category["id"]))
+            for category in categories
+        )
+
+        return jsonify({
+            "success": True,
+            "data": {
+                "total_documents": total_documents,
+                "total_categories": len(categories)
+            }
+        }), 200
+
+    except Exception as error:
+        return jsonify({
+            "success": False,
+            "message": "Failed to retrieve document statistics.",
+            "error": str(error)
+        }), 500
