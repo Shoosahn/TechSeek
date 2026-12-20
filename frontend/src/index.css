@@ -1,27 +1,70 @@
 
 @import "tailwindcss";
 
+/* ========================================
+   THEME VARIABLES
+======================================== */
+
 :root {
+  color-scheme: light;
+
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #f1f5f9;
-  background: #09090b;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --color-background: #09090b;
-  --color-surface: #ffffff08;
-  --color-surface-hover: #ffffff0d;
-  --color-border: #ffffff1a;
+  --color-background: #f8fafc;
+  --color-surface: rgba(15, 23, 42, 0.035);
+  --color-surface-hover: rgba(15, 23, 42, 0.06);
+  --color-border: rgba(15, 23, 42, 0.10);
+
   --color-primary: #2563eb;
   --color-primary-hover: #3b82f6;
-  --color-text: #f1f5f9;
+
+  --color-text: #0f172a;
+  --color-text-primary: #1e293b;
+  --color-text-secondary: #475569;
   --color-text-muted: #64748b;
-  --color-text-subtle: #475569;
+  --color-text-subtle: #94a3b8;
+
+  --color-input-background: rgba(15, 23, 42, 0.035);
+
   --radius-card: 12px;
   --radius-button: 8px;
+
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-background: #09090b;
+  --color-surface: rgba(255, 255, 255, 0.025);
+  --color-surface-hover: rgba(255, 255, 255, 0.045);
+  --color-border: rgba(255, 255, 255, 0.08);
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #3b82f6;
+
+  --color-text: #f1f5f9;
+  --color-text-primary: #e2e8f0;
+  --color-text-secondary: #94a3b8;
+  --color-text-muted: #64748b;
+  --color-text-subtle: #475569;
+
+  --color-input-background: rgba(255, 255, 255, 0.035);
+
+  --scrollbar-track: #09090b;
+  --scrollbar-thumb: #27272a;
+  --scrollbar-thumb-hover: #3f3f46;
+}
+
+/* ========================================
+   GLOBAL STYLES
+======================================== */
 
 * {
   box-sizing: border-box;
@@ -31,7 +74,7 @@ html {
   min-width: 320px;
   min-height: 100%;
   scroll-behavior: smooth;
-  scrollbar-color: #27272a #09090b;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
 }
 
@@ -39,8 +82,9 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background: var(--color-background);
+  background-color: var(--color-background);
   color: var(--color-text);
+  transition: background-color 250ms ease, color 250ms ease;
 }
 
 body,
@@ -62,30 +106,7 @@ input {
 }
 
 input::placeholder {
-  color: #475569;
-}
-
-::selection {
-  color: #ffffff;
-  background: #2563eb80;
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #09090b;
-}
-
-::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: #27272a;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  color: var(--color-text-subtle);
 }
 
 a {
@@ -95,96 +116,135 @@ a {
 
 button,
 input {
-  outline-color: #3b82f6;
+  outline-color: var(--color-primary-hover);
 }
 
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--color-primary-hover);
   outline-offset: 3px;
 }
+
+::selection {
+  color: #ffffff;
+  background: #2563eb80;
+}
+
+/* ========================================
+   SCROLLBAR
+======================================== */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* ========================================
+   ROOT
+======================================== */
 
 #root {
   min-height: 100vh;
 }
 
-
-:root {
-  color-scheme: dark;
-
-  --background: #09090b;
-  --foreground: #f1f5f9;
-
-  --surface: rgba(255, 255, 255, 0.025);
-  --surface-hover: rgba(255, 255, 255, 0.045);
-
-  --border: rgba(255, 255, 255, 0.08);
-
-  --text-primary: #e2e8f0;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-
-  --input-background: rgba(255, 255, 255, 0.035);
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-
-  --background: #f8fafc;
-  --foreground: #0f172a;
-
-  --surface: rgba(15, 23, 42, 0.035);
-  --surface-hover: rgba(15, 23, 42, 0.06);
-
-  --border: rgba(15, 23, 42, 0.10);
-
-  --text-primary: #1e293b;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-
-  --input-background: rgba(15, 23, 42, 0.035);
-}
+/* ========================================
+   THEME COMPONENTS
+======================================== */
 
 @layer components {
   .theme-page {
-    background-color: var(--background);
-    color: var(--foreground);
+    background-color: var(--color-background);
+    color: var(--color-text);
     transition: background-color 250ms ease, color 250ms ease;
   }
 
   .theme-surface {
-    background-color: var(--surface);
-    border-color: var(--border);
+    background-color: var(--color-surface);
+    border-color: var(--color-border);
     transition: background-color 250ms ease, border-color 250ms ease;
   }
 
   .theme-surface-hover:hover {
-    background-color: var(--surface-hover);
+    background-color: var(--color-surface-hover);
   }
 
   .theme-border {
-    border-color: var(--border);
+    border-color: var(--color-border);
   }
 
   .theme-primary {
-    color: var(--text-primary);
+    color: var(--color-text-primary);
   }
 
   .theme-secondary {
-    color: var(--text-secondary);
+    color: var(--color-text-secondary);
   }
 
   .theme-muted {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
+  }
+
+  .theme-subtle {
+    color: var(--color-text-subtle);
   }
 
   .theme-input {
-    background-color: var(--input-background);
-    border-color: var(--border);
+    background-color: var(--color-input-background);
+    border-color: var(--color-border);
   }
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
+@keyframes intro-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.intro-reveal {
+  opacity: 0;
+  animation: intro-reveal 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-reveal {
+    opacity: 1;
+    animation: none;
+    transform: none;
+  }
+}
+
+input[type="search"] {
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+  box-shadow: none;
+  border: none;
+}
+
+input[type="search"]:focus,
+input[type="search"]:focus-visible,
+input[type="search"]:active {
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
 }
