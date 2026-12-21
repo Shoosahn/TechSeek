@@ -1,25 +1,15 @@
 
 import {
-  createContext,
-  useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
-
-export type Theme = "dark" | "light";
-
-interface ThemeContextType {
-  theme: Theme;
-  toggleTheme: () => void;
-  setTheme: (theme: Theme) => void;
-}
+import { ThemeContext, type Theme } from "@/providers/themeContext";
 
 interface ThemeProviderProps {
   children: ReactNode;
 }
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 function getInitialTheme(): Theme {
   const savedTheme = localStorage.getItem("techseek-theme");
@@ -52,13 +42,3 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   );
 }
 
-/** Provides access to the active application theme. */
-export function useTheme(): ThemeContextType {
-  const context = useContext(ThemeContext);
-
-  if (!context) {
-    throw new Error("useTheme must be used within ThemeProvider");
-  }
-
-  return context;
-}

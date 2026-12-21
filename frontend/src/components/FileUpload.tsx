@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, } from "react";
 import { UploadCloud, FileText, FileSpreadsheet, FileCode, File, X, CheckCircle2, AlertCircle, LoaderCircle, type LucideIcon, } from "lucide-react";
 import CategoryDropdown from "@/components/CategoryDropdown";
-
-const DOCUMENT_CATEGORIES = [
-  { id: "ai-machine-learning", name: "AI & Machine Learning" },
-  { id: "network-cybersecurity", name: "Network & Cybersecurity" },
-  { id: "software-programming", name: "Software & Programming" },
-  { id: "database-information-system", name: "Database & Information System" },
-  { id: "computer-infrastructure", name: "Computer Infrastructure" },
-] as const;
+import {
+  API_BASE_URL,
+  fetchDocumentCategories,
+  type DocumentCategory,
+} from "@/services/api";
 
 const SUPPORTED_EXTENSIONS = [
   "pdf",
@@ -98,6 +95,9 @@ export default function FileUpload({
   const panelRef = useRef<HTMLDivElement>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<string>("");
+  const [documentCategories, setDocumentCategories] =
+    useState<DocumentCategory[]>([]);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -126,6 +126,23 @@ export default function FileUpload({
       onPanelHeightChange(0);
     };
   }, [onPanelHeightChange]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchDocumentCategories(controller.signal)
+      .then(setDocumentCategories)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setCategoryError(
+          error instanceof Error
+            ? error.message
+            : "Gagal mengambil kategori dokumen.",
+        );
+      });
+
+    return () => controller.abort();
+  }, []);
 
   function updateFile(
     id: string,
@@ -203,7 +220,7 @@ export default function FileUpload({
         error: undefined,
       });
 
-      xhr.open("POST", "/api/documents/upload");
+      xhr.open("POST", `${API_BASE_URL}/corpus/documents/upload`);
 
       xhr.upload.onprogress = (event: ProgressEvent<EventTarget>) => {
         if (event.lengthComputable) {
@@ -214,8 +231,7 @@ export default function FileUpload({
       };
 
       xhr.onload = () => {
-        let response: UploadResponse | null = null;
-
+        let response: UploadResponse | null;
         try {
           response = JSON.parse(xhr.responseText) as UploadResponse;
         } catch {
@@ -378,10 +394,15 @@ export default function FileUpload({
 
                 <div className="mt-5">
                     <CategoryDropdown
-                        categories={DOCUMENT_CATEGORIES}
+                        categories={documentCategories}
                         value={selectedCategory}
                         onChange={setSelectedCategory}
                     />
+                    {categoryError && (
+                      <p className="mt-2 text-[10px] text-red-400">
+                        {categoryError}
+                      </p>
+                    )}
                 </div>
               </div>
 

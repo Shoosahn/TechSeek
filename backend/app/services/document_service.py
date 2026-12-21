@@ -1,26 +1,24 @@
+import os
+import hashlib
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from werkzeug.utils import secure_filename
 from werkzeug.datastructures import FileStorage
+from app.category_config import (
+    CATEGORIES as CATEGORY_CONFIG,
+    UPLOAD_EXTENSIONS,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DOCUMENT_ROOT = PROJECT_ROOT / "docs" / "KORPUS_TEKNOLOGI_INFORMASI"
+UPLOAD_ROOT = Path(
+    os.getenv("TECHSEEK_UPLOAD_ROOT")
+    or PROJECT_ROOT / "docs" / "UPLOADS"
+).expanduser()
 
 MAX_UPLOAD_SIZE = 50 * 1024 * 1024
 
-SUPPORTED_EXTENSIONS = {
-    ".pdf",
-    ".txt",
-    ".docx",
-    ".doc",
-    ".md",
-    ".html",
-    ".htm",
-    ".csv",
-    ".pptx",
-    ".xlsx",
-    ".json",
-}
+SUPPORTED_EXTENSIONS = UPLOAD_EXTENSIONS
 
 EXCLUDED_DIRECTORIES = {
     "_files",
@@ -41,28 +39,24 @@ class DocumentInfo(TypedDict):
     category: str
     extension: str
     size: int
+    content_hash: NotRequired[str]
+    status: NotRequired[str]
+
+class UnknownCategoryError(ValueError):
+    pass
+
+class UploadTooLargeError(ValueError):
+    pass
+
+class DuplicateContentError(FileExistsError):
+    pass
 
 CATEGORIES: dict[str, CategoryConfig] = {
-    "ai-machine-learning": {
-        "name": "AI & Machine Learning",
-        "folder": "01_AI_MACHINE_LEARNING",
-    },
-    "network-cybersecurity": {
-        "name": "Network & Cybersecurity",
-        "folder": "02_NETWORK_CYBERSECURITY",
-    },
-    "software-programming": {
-        "name": "Software & Programming",
-        "folder": "03_SOFTWARE_PROGRAMMING",
-    },
-    "database-information-system": {
-        "name": "Database & Information System",
-        "folder": "04_DATABASE_INFORMATION_SYSTEM",
-    },
-    "computer-infrastructure": {
-        "name": "Computer Infrastructure",
-        "folder": "05_COMPUTER_INFRASTRUCTURE",
-    },
+    category["id"]: {
+        "name": category["name"],
+        "folder": category["folder"],
+    }
+    for category in CATEGORY_CONFIG
 }
 
 def get_categories() -> list[dict[str, str]]:
@@ -79,7 +73,7 @@ def get_category_path(category_id: str) -> Path:
     category = CATEGORIES.get(category_id)
 
     if category is None:
-        raise ValueError("Unknown document category")
+        raise UnknownCategoryError("Unknown document category")
 
     resolved_document_root = DOCUMENT_ROOT.resolve()
     category_path = (
@@ -91,10 +85,7 @@ def get_category_path(category_id: str) -> Path:
 
     return category_path
 
-
-def get_documents(category_id: str) -> list[DocumentInfo]:
-    category_path = get_category_path(category_id)
-
+def _list_documents(category_id: str, category_path: Path) -> list[DocumentInfo]:
     if not category_path.is_dir():
         return []
 
@@ -122,7 +113,7 @@ def get_documents(category_id: str) -> list[DocumentInfo]:
             continue
 
         documents.append({
-            "id": f"{category_id}:{relative_path.as_posix()}",
+            "id": f"{category_id}/{relative_path.as_posix()}",
             "filename": document_path.name,
             "category": category_id,
             "extension": document_path.suffix.lower(),
@@ -131,32 +122,23 @@ def get_documents(category_id: str) -> list[DocumentInfo]:
 
     return documents
 
-def get_document_by_id(document_id: str) -> DocumentInfo | None:
-    category_id, separator, relative_path = document_id.partition(":")
-
-    if not separator or category_id not in CATEGORIES:
-        return None
-
+def get_documents(category_id: str) -> list[DocumentInfo]:
     category_path = get_category_path(category_id)
-    document_path = (category_path / relative_path).resolve()
+    return _list_documents(category_id, category_path)
 
-    if not document_path.is_relative_to(category_path.resolve()):
-        return None
+def get_category_documents(category_id: str) -> list[DocumentInfo]:
+    category_path = get_category_path(category_id)
+    return _list_documents(category_id, category_path)
 
-    if not document_path.is_file():
-        return None
-
-    if document_path.suffix.lower() not in SUPPORTED_EXTENSIONS:
-        return None
-
+def get_document_statistics() -> dict[str, int]:
+    categories = get_categories()
     return {
-        "id": document_id,
-        "filename": document_path.name,
-        "category": category_id,
-        "extension": document_path.suffix.lower(),
-        "size": document_path.stat().st_size,
+        "total_documents": sum(
+            len(get_documents(category["id"]))
+            for category in categories
+        ),
+        "total_categories": len(categories),
     }
-
 
 def save_uploaded_document(
     uploaded_file: FileStorage,
@@ -179,10 +161,15 @@ def save_uploaded_document(
     if extension not in SUPPORTED_EXTENSIONS:
         raise ValueError("Unsupported document extension")
 
-    category_path = get_category_path(category_id)
-    category_path.mkdir(parents=True, exist_ok=True)
+    category = CATEGORIES[category_id]
+    resolved_upload_root = UPLOAD_ROOT.resolve()
+    category_path = (resolved_upload_root / category["folder"]).resolve()
+    uploads_path = (category_path / "uploads").resolve()
+    if not uploads_path.is_relative_to(resolved_upload_root):
+        raise ValueError("Invalid document directory")
+    uploads_path.mkdir(parents=True, exist_ok=True)
 
-    document_path = (category_path / filename).resolve()
+    document_path = (uploads_path / filename).resolve()
 
     if not document_path.is_relative_to(category_path.resolve()):
         raise ValueError("Invalid document path")
@@ -195,7 +182,24 @@ def save_uploaded_document(
         raise ValueError("Uploaded file is empty")
 
     if file_size > MAX_UPLOAD_SIZE:
-        raise ValueError("File exceeds the 50 MB limit")
+        raise UploadTooLargeError("File exceeds the 50 MB limit")
+
+    content_hash = hashlib.sha256()
+    uploaded_file.stream.seek(0)
+    for chunk in iter(lambda: uploaded_file.stream.read(1024 * 1024), b""):
+        content_hash.update(chunk)
+    uploaded_file.stream.seek(0)
+    digest = content_hash.hexdigest()
+
+    resolved_upload_root = UPLOAD_ROOT.resolve()
+    for existing_path in resolved_upload_root.rglob("*"):
+        if not existing_path.is_file():
+            continue
+        existing_hash = hashlib.sha256(existing_path.read_bytes()).hexdigest()
+        if existing_hash == digest:
+            raise DuplicateContentError(
+                "A document with identical content already exists"
+            )
 
     if document_path.exists():
         raise FileExistsError("A document with this filename already exists")
@@ -209,9 +213,11 @@ def save_uploaded_document(
     relative_path = document_path.relative_to(category_path)
 
     return {
-        "id": f"{category_id}:{relative_path.as_posix()}",
+        "id": f"{category_id}/{relative_path.as_posix()}",
         "filename": document_path.name,
         "category": category_id,
         "extension": extension,
         "size": file_size,
+        "content_hash": digest,
+        "status": "uploaded",
     }

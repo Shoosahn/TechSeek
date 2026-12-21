@@ -1,6 +1,6 @@
-from flask import Flask, jsonify
+import os
+from flask import Flask
 from flask_cors import CORS
-from app.routes.document_routes import document_bp
 from app.routes.corpus_routes import corpus_bp
 
 def create_app() -> Flask:
@@ -12,16 +12,7 @@ def create_app() -> Flask:
         }
     })
 
-    flask_app.register_blueprint(document_bp)
     flask_app.register_blueprint(corpus_bp)
-
-    @flask_app.get("/api/test")
-    def health_check():
-        return jsonify({
-            "status": "ok",
-            "service": "TechSeek API",
-            "version": "0.1.0"
-        })
 
     return flask_app
 
@@ -31,5 +22,5 @@ if __name__ == "__main__":
     app.run(
         host="127.0.0.1",
         port=5000,
-        debug=True
+        debug=os.getenv("FLASK_DEBUG", "0") == "1"
     )

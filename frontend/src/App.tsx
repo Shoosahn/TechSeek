@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Search, FileText, Database } from "lucide-react";
 import TechText from "@/components/TechText";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -6,22 +6,82 @@ import StatCard from "@/components/StatCard";
 import SearchBar from "@/components/SearchBar";
 import FileUpload from "@/components/FileUpload";
 import { useDashboardStatistics } from "@/hooks/useDashboardStatistics";
-import type { SearchParams } from "@/types/search";
+import {
+  fetchCorpusDocument,
+  fetchCorpusDocumentAnalysis,
+  searchCorpus,
+  type CorpusDocumentAnalysis,
+  type CorpusDocumentDetail,
+} from "@/services/api";
+import type { SearchParams, SearchResult } from "@/types/search";
 
 function App() {
   const { statistics, isLoading, error } = useDashboardStatistics();
   const [uploadPanelHeight, setUploadPanelHeight] = useState(0);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const searchControllerRef = useRef<AbortController | null>(null);
+  const [selectedDocument, setSelectedDocument] =
+    useState<CorpusDocumentDetail | null>(null);
+  const [selectedAnalysis, setSelectedAnalysis] =
+    useState<CorpusDocumentAnalysis | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
-  function handleSearch(params: SearchParams): void {
-    const searchUrl = new URLSearchParams({
-      q: params.query,
-    });
-
-    if (params.extension) {
-      searchUrl.set("extension", params.extension);
+  async function openDocument(documentId: string): Promise<void> {
+    setIsLoadingDetail(true);
+    setDetailError(null);
+    setSelectedDocument(null);
+    setSelectedAnalysis(null);
+    try {
+      const [detail, analysis] = await Promise.all([
+        fetchCorpusDocument(documentId),
+        fetchCorpusDocumentAnalysis(documentId),
+      ]);
+      setSelectedDocument(detail);
+      setSelectedAnalysis(analysis);
+    } catch (caughtError: unknown) {
+      setDetailError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Gagal membuka dokumen.",
+      );
+    } finally {
+      setIsLoadingDetail(false);
     }
+  }
 
-    window.location.href = `/search?${searchUrl.toString()}`;
+  async function handleSearch(params: SearchParams): Promise<void> {
+    searchControllerRef.current?.abort();
+    const controller = new AbortController();
+    searchControllerRef.current = controller;
+    setIsSearching(true);
+    setSearchError(null);
+    setSearchQuery(params.query);
+
+    try {
+      const result = await searchCorpus(
+        params.query,
+        100,
+        params.extension,
+        controller.signal,
+      );
+      setSearchResults(result.data);
+    } catch (caughtError: unknown) {
+      if (controller.signal.aborted) return;
+      setSearchResults([]);
+      setSearchError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Pencarian dokumen gagal.",
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsSearching(false);
+      }
+    }
   }
 
   const totalDocumentsValue = isLoading
@@ -85,6 +145,122 @@ function App() {
             </p>
 
             <SearchBar onSearch={handleSearch} />
+
+            {(isSearching || searchError || searchQuery) && (
+              <div
+                className="intro-reveal mt-4 w-full max-w-2xl rounded-xl border border-[var(--color-border)] bg-[var(--color-input-background)] p-4 text-left"
+                aria-live="polite"
+              >
+                {isSearching && (
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    Searching for "{searchQuery}"...
+                  </p>
+                )}
+                {!isSearching && searchError && (
+                  <p className="text-xs text-red-400">{searchError}</p>
+                )}
+                {!isSearching && !searchError && searchResults.length === 0 && (
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    No documents found for "{searchQuery}".
+                  </p>
+                )}
+                {!isSearching && searchResults.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+                      {searchResults.length} result{searchResults.length === 1 ? "" : "s"} for "{searchQuery}"
+                    </p>
+                    {searchResults.map((document) => (
+                      <article
+                        key={document.id}
+                        className="rounded-lg border border-[var(--color-border)] bg-white/[0.025] px-3 py-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void openDocument(document.id)}
+                          className="flex w-full items-start justify-between gap-3 text-left"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">
+                              {document.filename}
+                            </p>
+                            <p className="mt-1 text-[10px] text-[var(--color-text-muted)]">
+                              {document.category} · {document.extension} · {document.source}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-md bg-blue-500/10 px-2 py-1 text-[10px] text-blue-400">
+                            {document.score.toFixed(3)}
+                          </span>
+                        </button>
+                        {document.snippet && (
+                          <p className="mt-2 line-clamp-2 text-xs leading-5 text-[var(--color-text-secondary)]">
+                            {document.snippet}
+                          </p>
+                        )}
+                        {document.matched_terms?.length > 0 && (
+                          <p className="mt-2 text-[10px] text-[var(--color-text-muted)]">
+                            Matched: {document.matched_terms.join(", ")}
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(isLoadingDetail || detailError || selectedDocument) && (
+              <div
+                className="mt-4 w-full max-w-2xl rounded-xl border border-[var(--color-border)] bg-[var(--color-input-background)] p-4 text-left"
+                aria-live="polite"
+              >
+                {isLoadingDetail && (
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    Loading document analysis...
+                  </p>
+                )}
+                {detailError && (
+                  <p className="text-xs text-red-400">{detailError}</p>
+                )}
+                {selectedDocument && selectedAnalysis && (
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                          {selectedDocument.filename}
+                        </p>
+                        <p className="mt-1 text-[10px] text-[var(--color-text-muted)]">
+                          {selectedDocument.category} · {selectedDocument.source} · {selectedDocument.word_count} words
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDocument(null);
+                          setSelectedAnalysis(null);
+                        }}
+                        className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <p className="mt-3 line-clamp-4 text-xs leading-5 text-[var(--color-text-secondary)]">
+                      {selectedDocument.text}
+                    </p>
+                    <div className="mt-3">
+                      <p className="text-[10px] font-medium text-[var(--color-text-secondary)]">
+                        Top terms
+                      </p>
+                      <p className="mt-1 text-[10px] text-[var(--color-text-muted)]">
+                        {Object.entries(selectedAnalysis.word_frequency)
+                          .slice(0, 12)
+                          .map(([term, count]) => `${term}:${count}`)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="flex w-full justify-center">
               <div className="w-full max-w-2xl">
