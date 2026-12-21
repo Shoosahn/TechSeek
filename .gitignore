@@ -29,6 +29,3 @@ backend/corpus/processed/*
 !backend/corpus/processed/.gitkeep
 
 docs/
-!docs/
-docs/*
-!docs/TECHSEEK_CONTRIBUTION.md
