@@ -1,7 +1,6 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
 from app.routes.document_routes import document_bp
-from app.routes.corpus_routes import corpus_bp
 
 def create_app() -> Flask:
     flask_app = Flask(__name__)
@@ -13,7 +12,6 @@ def create_app() -> Flask:
     })
 
     flask_app.register_blueprint(document_bp)
-    flask_app.register_blueprint(corpus_bp)
 
     @flask_app.get("/api/test")
     def health_check():
