@@ -1,32 +1,27 @@
-
-import { useState, type FormEvent } from "react";
-import {
-  Search,
-  FileText,
-  Database,
-} from "lucide-react";
+import { useState } from "react";
+import { Search, FileText, Database } from "lucide-react";
 import TechText from "@/components/TechText";
 import ThemeToggle from "@/components/ThemeToggle";
 import StatCard from "@/components/StatCard";
+import SearchBar from "@/components/SearchBar";
+import FileUpload from "@/components/FileUpload";
 import { useDashboardStatistics } from "@/hooks/useDashboardStatistics";
+import type { SearchParams } from "@/types/search";
 
 function App() {
-  const [searchQuery, setSearchQuery] = useState("");
+  const { statistics, isLoading, error } = useDashboardStatistics();
+  const [uploadPanelHeight, setUploadPanelHeight] = useState(0);
 
-  const {
-    statistics,
-    isLoading,
-    error,
-  } = useDashboardStatistics();
+  function handleSearch(params: SearchParams): void {
+    const searchUrl = new URLSearchParams({
+      q: params.query,
+    });
 
-  function handleSearch(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
+    if (params.extension) {
+      searchUrl.set("extension", params.extension);
+    }
 
-    const query = searchQuery.trim();
-
-    if (!query) return;
-
-    console.log("Search query:", query);
+    window.location.href = `/search?${searchUrl.toString()}`;
   }
 
   const totalDocumentsValue = isLoading
@@ -44,81 +39,76 @@ function App() {
         <ThemeToggle />
       </header>
 
-      <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pb-12 pt-24 sm:px-10 sm:pb-24 sm:pt-4">
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <div className="pointer-events-none relative z-0 h-[110px] w-full max-w-4xl overflow-visible sm:h-[160px]">
-            <div className="pointer-events-auto absolute inset-0">
-              <TechText
-                text="TechSeek"
-                fontWeight={400}
-                fontSize={150}
-                reveal="letter"
-                dashLength={4}
-                dashGap={2}
-                specks={6}
-                intro="metrics"
-                introDuration={2.8}
-                clickKick={false}
-                guides
-                fontFamily={'Georgia, "Times New Roman", serif'}
-                letterSpacing={-0.03}
-                accentColor="currentColor"
-                reach={200}
-                softness={0.7}
-                lineStyle="solid"
-                strokeWidth={1.25}
-                speed={1}
-                bounce={0.75}
-                selection
-                labels
-                color="currentColor"
-                align="center"
-                draggable={false}
-                sweep
-              />
+      <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pt-24 pb-10 sm:px-10 sm:pt-20 sm:pb-12">
+        {/* Hero Section */}
+        <div className="flex min-h-[clamp(24rem,calc(100dvh-27rem),38rem)] flex-col justify-center">
+          <div className="flex w-full flex-col items-center text-center">
+            <div className="pointer-events-none relative z-0 h-[110px] w-full max-w-4xl overflow-visible sm:h-[160px]">
+              <div className="pointer-events-auto absolute inset-0">
+                <TechText
+                  text="TechSeek"
+                  fontWeight={400}
+                  fontSize={150}
+                  reveal="letter"
+                  dashLength={4}
+                  dashGap={2}
+                  specks={6}
+                  intro="metrics"
+                  introDuration={2.8}
+                  clickKick={false}
+                  guides
+                  fontFamily={'Georgia, "Times New Roman", serif'}
+                  letterSpacing={-0.03}
+                  accentColor="currentColor"
+                  reach={200}
+                  softness={0.7}
+                  lineStyle="solid"
+                  strokeWidth={1.25}
+                  speed={1}
+                  bounce={0.75}
+                  selection
+                  labels
+                  color="currentColor"
+                  align="center"
+                  draggable={false}
+                  sweep
+                />
+              </div>
+            </div>
+
+            <p
+              className="intro-reveal mt-5 max-w-lg text-sm leading-7 text-[var(--color-text-secondary)] sm:text-base"
+              style={{ animationDelay: "3150ms" }}
+            >
+              Discover relevant information from a curated collection of
+              Information Technology documents.
+            </p>
+
+            <SearchBar onSearch={handleSearch} />
+
+            <div className="flex w-full justify-center">
+              <div className="w-full max-w-2xl">
+                <FileUpload onPanelHeightChange={setUploadPanelHeight} />
+              </div>
             </div>
           </div>
-
-          <p
-            className="intro-reveal mt-5 max-w-lg text-sm leading-7 text-[var(--color-text-secondary)] sm:text-base"
-            style={{ animationDelay: "3150ms" }}
-          >
-            Discover relevant information from a curated collection of
-            Information Technology documents.
-          </p>
-
-          <form
-            onSubmit={handleSearch}
-            className="intro-reveal mt-7 flex h-[56px] w-full max-w-2xl items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-background)] p-1.5 transition-all duration-300"
-            style={{ animationDelay: "3300ms" }}
-          >
-            <Search
-              size={19}
-              className="ml-4 shrink-0 text-[var(--color-text-muted)]"
-            />
-
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search information technology documents..."
-              aria-label="Search information technology documents"
-              className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-sm text-[var(--color-text-primary)] outline-0 shadow-none ring-0 placeholder:text-[var(--color-text-subtle)] focus:border-0 focus:outline-0 focus:ring-0 focus:shadow-none focus-visible:outline-0"
-            />
-
-            <button
-              type="submit"
-              disabled={!searchQuery.trim()}
-              className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-medium text-white transition-all duration-200 hover:bg-blue-500 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-blue-600/40 disabled:text-white/50"
-            >
-              <span>Search</span>
-              <Search size={15} />
-            </button>
-          </form>
         </div>
 
+        {/* Dynamic Space for FileUpload Panel */}
         <div
-          className="intro-reveal mt-auto w-full max-w-4xl self-center pt-12"
+          aria-hidden="true"
+          className="w-full shrink-0"
+          style={{
+            height:
+              uploadPanelHeight > 0
+                ? `${uploadPanelHeight + 12}px`
+                : "0px",
+          }}
+        />
+
+        {/* System Overview */}
+        <div
+          className="intro-reveal mt-8 w-full max-w-4xl self-center sm:mt-10"
           style={{ animationDelay: "3500ms" }}
         >
           <div className="mb-4 flex items-center justify-between">
@@ -126,7 +116,6 @@ function App() {
               <h2 className="text-sm font-bold tracking-wide text-[var(--color-text-primary)]">
                 System Overview
               </h2>
-
               <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                 Current information retrieval statistics
               </p>
@@ -162,8 +151,9 @@ function App() {
         </div>
       </section>
 
+      {/* Footer */}
       <footer
-        className="intro-reveal flex min-h-[56px] items-center justify-center border-t border-[var(--color-border)] px-6 py-4"
+        className="intro-reveal mt-auto flex min-h-[56px] items-center justify-center border-t border-[var(--color-border)] px-6 py-4"
         style={{ animationDelay: "4200ms" }}
       >
         <p className="text-center text-xs text-[var(--color-text-muted)]">

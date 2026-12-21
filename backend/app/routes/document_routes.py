@@ -1,8 +1,9 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from app.services.document_service import (
     CATEGORIES,
     get_categories,
     get_documents,
+    save_uploaded_document,
 )
 
 document_bp = Blueprint("documents", __name__, url_prefix="/api")
@@ -31,7 +32,6 @@ def category_documents(category_id: str):
         "data": documents,
     })
 
-
 @document_bp.route("/statistics", methods=["GET"])
 def get_statistics():
     try:
@@ -55,4 +55,45 @@ def get_statistics():
             "success": False,
             "message": "Failed to retrieve document statistics.",
             "error": str(error)
+        }), 500
+
+@document_bp.post("/documents/upload")
+def upload_document():
+    uploaded_file = request.files.get("file")
+    category_id = request.form.get("category", "").strip()
+
+    if uploaded_file is None:
+        return jsonify({
+            "success": False,
+            "message": "No file was provided.",
+        }), 400
+
+    try:
+        document = save_uploaded_document(
+            uploaded_file,
+            category_id,
+        )
+
+        return jsonify({
+            "success": True,
+            "message": "Document uploaded successfully.",
+            "data": document,
+        }), 201
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error),
+        }), 400
+
+    except FileExistsError:
+        return jsonify({
+            "success": False,
+            "message": "A document with this filename already exists.",
+        }), 409
+
+    except OSError:
+        return jsonify({
+            "success": False,
+            "message": "Failed to save the uploaded document.",
         }), 500
